@@ -747,6 +747,17 @@ button:disabled {
 [data-mode='night'] .theme svg + svg {
   display: block;
 }
+.hero-team {
+  width: min(96vw, 1500px);
+  margin: 1.8vw auto 0;
+  padding-bottom: 2.5vw;
+  animation: rise 0.8s both;
+}
+.hero-team img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 .parade {
   display: flex;
   align-items: end;
@@ -957,6 +968,11 @@ dialog.film {
   }
   .chat-fab span {
     display: none;
+  }
+  .hero-team {
+    width: 100vw;
+    margin-top: 34px;
+    padding-bottom: 28px;
   }
   .parade {
     flex-wrap: wrap;

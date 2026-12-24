@@ -301,15 +301,8 @@ export default function App() {
               <Film />
             </div>
           </div>
-          <div className="parade">
-            {agents.map(([name], i) => (
-              <a key={name} aria-label={`Meet ${name}`} href="#agents" onClick={() => choose(i)}>
-                <Mascot index={i} />
-                <span className="tag">
-                  {name} <ArrowDown size={14} />
-                </span>
-              </a>
-            ))}
+          <div className="hero-team">
+            <img src="/team.webp" alt="The six VyapaarSetu AI agents" width="1792" height="768" />
           </div>
         </section>
         <section id="how" className="dark">
