@@ -748,9 +748,9 @@ button:disabled {
   display: block;
 }
 .hero-team {
-  width: min(96vw, 1500px);
-  margin: 1.8vw auto 0;
-  padding-bottom: 2.5vw;
+  width: 100vw;
+  margin: 1.8vw calc(50% - 50vw) 0;
+  padding-bottom: 0;
   animation: rise 0.8s both;
 }
 .hero-team img {
@@ -972,7 +972,7 @@ dialog.film {
   .hero-team {
     width: 100vw;
     margin-top: 34px;
-    padding-bottom: 28px;
+    padding-bottom: 0;
   }
   .parade {
     flex-wrap: wrap;

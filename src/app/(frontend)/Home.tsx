@@ -302,7 +302,7 @@ export default function App() {
             </div>
           </div>
           <div className="hero-team">
-            <img src="/team.webp" alt="The six VyapaarSetu AI agents" width="1792" height="768" />
+            <img src="/team-cutout.webp" alt="The six VyapaarSetu AI agents" width="1792" height="768" />
           </div>
         </section>
         <section id="how" className="dark">
