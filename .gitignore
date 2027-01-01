@@ -21,8 +21,3 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
-
-node_modules/
-.next/
-.env*
-!.env.example

@@ -1,29 +1,42 @@
 'use client'
+import { specialists } from '@/lib/intent'
+import type { Thread } from '@/lib/chat-state'
+import MediaInput from './MediaInput'
+import Snow from './Snow'
 import { useState, useRef, useEffect } from 'react'
-import type { Purchase } from '@/lib/app-auth'
+import { variance, type Order as Item } from '@/lib/procurement'
+import Sourcing, { summary, download } from './Sourcing'
 import {
   ArrowRight,
+  ArrowUp,
+  PanelLeft,
+  PanelRight,
+  Globe,
+  Blocks,
+  Menu,
+  SquarePen,
+  Pin,
+  MessageCircle,
+  ListChecks,
+  House,
+  ChevronDown,
   Boxes,
   Check,
   ChevronRight,
-  Clock3,
-  LogOut,
   Mic,
   Package,
   Plus,
   Search,
-  TrendingDown,
   X,
 } from 'lucide-react'
-import Chat from './Chat'
+import VoiceInput from './VoiceInput'
+import Chat, { answer } from './Chat'
 import Theme from './Theme'
 import { agents } from './agents'
 import { offer, money, saving } from './math'
 import { Brand } from './Home'
 import { request } from './request'
 import Mascot from './Mascot'
-type Item = Pick<Purchase, 'id' | 'product' | 'paise' | 'quantity' | 'status'>
-const tabs = ['Overview', 'Approvals', 'History']
 function Voice({ fill }: { fill: (s: string) => void }) {
   const [listening, set] = useState(false),
     [msg, warn] = useState('')
@@ -73,39 +86,28 @@ function Voice({ fill }: { fill: (s: string) => void }) {
 export default function Board({
   name,
   initial,
+  remembered,
+  notes = '',
+  revision = null,
   sample = false,
 }: {
   name: string
   initial: Item[]
+  remembered?: Thread[]
+  notes?: string
+  revision?: string | null
   sample?: boolean
 }) {
   const [rows, setRows] = useState(initial),
-    [tab, select] = useState(0),
     [query, search] = useState(''),
     [id, open] = useState(''),
     [product, fill] = useState(''),
     [error, warn] = useState(''),
-    [busy, set] = useState(false),
-    [agent, choose] = useState(2)
+    [busy, set] = useState(false)
   const modal = useRef<HTMLDialogElement>(null)
   const row = rows.find((r) => r.id === id)
   const pending = rows.filter((r) => r.status === 'Review'),
     approved = rows.filter((r) => r.status === 'Approved')
-  const visible = rows.filter(
-    (r) =>
-      (!tab || (tab === 1) === (r.status === 'Review')) &&
-      r.product.toLowerCase().includes(query.toLowerCase()),
-  )
-  const metrics = [
-    [Boxes, 'Total requests', rows.length, 'bg-[#e3e2ff]'],
-    [Clock3, 'Awaiting approval', pending.length, 'bg-[#ffedc2]'],
-    [
-      TrendingDown,
-      'Approved savings',
-      money(approved.reduce((a, b) => a + saving(b), 0)),
-      'bg-[#d4f2df]',
-    ],
-  ] as const
   function show(item: string) {
     warn('')
     fill('')
@@ -128,190 +130,723 @@ export default function Board({
     perform(async () => {
       if (!sample) await request({ action: 'decide', id, status })
       setRows(rows.map((r) => (r.id === id ? { ...r, status } : r)))
-      select(2)
+
       search('')
     })
   }
-  const navigation = (
-    <div className="flex gap-1 rounded-full bg-black/5 p-1 text-sm font-medium">
-      {tabs.map((t, i) => (
+  const empty = (agent = 2, order = ''): Thread => ({ agent, order, turns: [], pinned: false })
+  const [threads, change] = useState(remembered || [empty()]),
+    [active, pick] = useState((remembered?.length || 1) - 1),
+    [collapsed, collapse] = useState(false),
+    [panel, view] = useState(''),
+    [text, write] = useState(''),
+    [tools, enable] = useState<Record<string, boolean>>({}),
+    [uid, identify] = useState(''),
+    [url, browse] = useState(''),
+    [notice, tell] = useState(''),
+    [payment, link] = useState('')
+  const [media, attach] = useState<{ label: string; images: string[] } | null>(null)
+  const [live, allow] = useState(false)
+  const [preferences, remember] = useState(notes)
+  const rev = useRef(revision),
+    lastSaved = useRef({ threads, preferences })
+  const serial = useRef(Promise.resolve())
+  const [saveState, saved] = useState('Private history')
+  useEffect(() => {
+    if (
+      sample ||
+      busy ||
+      (lastSaved.current.threads === threads && lastSaved.current.preferences === preferences)
+    )
+      return
+    const timer = setTimeout(() => {
+      saved('Saving…')
+      serial.current = serial.current.then(async () => {
+        try {
+          const result = await request({
+            action: 'remember',
+            preferences,
+            revision: rev.current,
+            threads: threads.slice(-40).map((t) => ({ ...t, turns: t.turns.slice(-60) })),
+          })
+          rev.current = result.revision
+          lastSaved.current = { threads, preferences }
+          saved('Chats saved')
+        } catch (e) {
+          saved(e instanceof Error ? e.message : 'Chat changes not saved')
+        }
+      })
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [threads, busy, sample, preferences])
+  const feed = useRef<HTMLDivElement>(null)
+  const thread = threads[active],
+    agent = thread.agent,
+    selected = rows.find((r) => r.id === thread.order),
+    context = selected || rows[0] || { quantity: 1000, product: 'Food-grade jars', paise: 1500 }
+  useEffect(() => {
+    if (sample) write(new URLSearchParams(location.search).get('brief')?.slice(0, 3500) || '')
+    if (innerWidth < 900) collapse(true)
+    if (!sample)
+      request({ action: 'service', tool: 'status' })
+        .then((r) => {
+          enable(r.tools)
+          identify(r.userId)
+        })
+        .catch(() => warn('Services unavailable. Guided mode enabled.'))
+  }, [sample])
+  useEffect(() => {
+    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight
+  }, [thread, active, busy])
+  function update(patch: Partial<Thread>) {
+    change((all) => all.map((t, i) => (i === active ? { ...t, ...patch } : t)))
+  }
+  function openPanel(p: string) {
+    view(p)
+    if (innerWidth < 900) collapse(true)
+    warn('')
+    tell('')
+    link('')
+  }
+  function start(i = 2, order = '') {
+    if (busy) return
+    attach(null)
+    change([...threads, empty(i, order)])
+    pick(threads.length)
+    openPanel(order ? 'Quote' : '')
+    write('')
+    search('')
+  }
+  function local(q: string, specialist: number) {
+    if (/my preferences|remember about me/i.test(q))
+      return preferences || 'Add buying preferences in Account.'
+    if (!sample && !/summary|my orders|my purchases|my requests/i.test(q)) {
+      const record = selected || rows[0]
+      if (!record)
+        return 'Start with New request. Enter the item, quantity and unit limit, then download an RFQ to share with suppliers.'
+      if (/draft|write|negotiat|discount|lower|email|message/i.test(q))
+        return `Draft for review · not sent\nHello, could you confirm your best delivered rate for ${record.quantity} units of ${record.product}? Please separate freight and GST and include lead time and payment terms. ${preferences}`
+      if (/quality|risk|checklist/i.test(q))
+        return 'Check registration and bank details independently, request a sample, agree defect tolerances and confirm freight, taxes and delivery in writing.'
+      if (/pool|bulk/i.test(q))
+        return 'Ask for tiered pricing and separate delivery terms. Live pooling is not available.'
+      return `${record.product} · ${record.quantity} units · ${record.status}\nBudget: ${money(record.paise * record.quantity)}\n${summary(record)}`
+    }
+    if (/summary|my orders|my purchases|my requests/i.test(q))
+      return `You have ${rows.length} requests. ${pending.length} await approval, ${approved.length} are approved and ${rows.length - pending.length - approved.length} were declined. Approved savings total ${money(approved.reduce((sum, r) => sum + (sample ? saving(r) : variance(r)), 0))} ${sample ? 'in this simulation' : 'against your budgets'}.`
+    if (/draft|write|message|email|whatsapp/i.test(q))
+      return `Here’s a draft for ${context.product}:\n\nHello, we’re looking to source ${context.quantity} units. Could you share your best rate including freight and GST, minimum quantity, dispatch time and sample policy? Please list any extra charges separately.\n\nNothing has been sent.`
+    if (/checklist|quality|inspect/i.test(q))
+      return 'Before committing, request a sample, check supplier registration, agree on defect tolerances, confirm delivery dates and get the landed price in writing.'
+    if (/profit|margin/i.test(q))
+      return `Start with your selling price and subtract ${money(offer(context))} per unit, packaging, fees and fulfilment. Divide that profit by your selling price for your margin.`
+    return answer(q, specialist, context)
+  }
+  async function send(value: string) {
+    const q =
+      (value.trim() || (media ? 'Describe this attachment.' : '')) +
+      (media ? '\nAttachment: ' + media.label : '')
+    if (!q || busy) return
+    const readPage = !!(
+      live &&
+      tools.chat &&
+      tools.browser &&
+      /https:\/\//.test(q) &&
+      window.confirm(
+        'Read the first HTTPS link using Hyperbrowser and send its text to the team model? Cancel to send the message without browsing.',
+      )
+    )
+    write('')
+    const [routed] = specialists(q, agent)
+    const turns = [...thread.turns, { q, a: '' }]
+    update({ turns, agent: routed })
+    if (innerWidth >= 900 && /compare|saving|quote|freight|cost/i.test(q)) openPanel('Quote')
+    set(true)
+    warn('')
+    attach(null)
+    let a = media
+      ? 'The attachment could not be analyzed. Check your vision model connection.'
+      : local(q, routed)
+    try {
+      if (live && tools.chat) {
+        const messages = turns
+          .slice(-5)
+          .flatMap((t) => [
+            { role: 'user', content: t.q },
+            ...(t.a ? [{ role: 'assistant', content: t.a.slice(0, 4000) }] : []),
+          ])
+        a = (
+          await request({
+            action: 'service',
+            tool: 'chat',
+            messages,
+            agent: routed,
+            readPage,
+            preferences,
+            images: media?.images,
+            id: selected?.id || rows[0]?.id,
+          })
+        ).text
+      }
+    } catch (e) {
+      a =
+        (e instanceof Error ? e.message : 'Live service unavailable.') + '\nGuided response:\n' + a
+    } finally {
+      update({ turns: [...thread.turns, { q, a }] })
+      set(false)
+    }
+  }
+  const services = [
+    ['chat', 'Business chat', 'OpenAI compatible'],
+    ['browser', 'Cloud browser', 'Hyperbrowser'],
+    ['voice', 'Voice notes', 'Whisper'],
+    ['whatsapp', 'Quote enquiry', 'WhatsApp Business'],
+    ['email', 'Sample invoice', 'Resend'],
+    ['payment', 'Test checkout', 'Razorpay'],
+  ]
+  function run(tool: string) {
+    if (!selected) return
+    const description =
+      tool === 'email'
+        ? 'Send a sample invoice to the configured test inbox?'
+        : tool === 'payment'
+          ? 'Create a Razorpay test link?'
+          : 'Send a real test enquiry to the configured WhatsApp recipient?'
+    if (!confirm(description)) return
+    perform(async () => {
+      const r = await request({ action: 'service', tool, confirm: true, id: selected.id })
+      tell(r.text)
+      link(r.url || '')
+    })
+  }
+  const items = [
+    ['Chat', House],
+    ['Requests', Boxes],
+    ['Approvals', ListChecks],
+    ['Browser', Globe],
+    ['Services', Blocks],
+  ] as const
+  return (
+    <main className={`studio ${collapsed ? 'fold' : ''} ${panel ? 'split-open' : ''}`}>
+      <div className="rail">
         <button
-          key={t}
-          className={`px-4 py-2 rounded-full transition ${tab === i ? 'bg-white shadow-sm' : 'text-stone-600 hover:text-black'}`}
+          title="Toggle sidebar"
           onClick={() => {
-            select(i)
-            search('')
+            if (panel && innerWidth <= 1130) view('')
+            collapse(!collapsed)
           }}
         >
-          {t}
+          <PanelLeft />
         </button>
-      ))}
-    </div>
-  )
-  return (
-    <main className="min-h-dvh pb-14 tracking-tight">
-      <div className="flex items-center justify-between px-[5%] py-5 border-b border-black/10">
-        <Brand />
-        <div className="hidden md:block">{navigation}</div>
-        <div className="flex items-center gap-3">
-          <Theme />
-          {sample ? (
-            <a href="/signup" className="btn black !text-sm !px-5 !h-11">
-              Sign up <ArrowRight size={16} />
-            </a>
-          ) : (
-            <button
-              disabled={busy}
-              className="flex gap-3 items-center font-medium text-sm"
-              onClick={() =>
-                perform(async () => {
-                  await request({ action: 'logout' })
-                  location.replace('/')
-                })
-              }
-            >
-              <span className="rounded-full bg-[#ffd6bc] w-10 h-10 grid place-items-center uppercase">
-                {name[0]}
-              </span>
-              Log out <LogOut size={17} />
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="flex justify-center mt-5 md:hidden">{navigation}</div>
-      <div className="max-w-[1320px] w-[91%] mx-auto">
-        <div className="flex justify-between my-5 text-sm text-stone-600 gap-4">
-          <span>{sample ? 'Sample workspace · Changes are temporary' : 'Private workspace'}</span>
-          <span>Simulated suppliers · No real orders</span>
-        </div>
-        {error && !id && <div role="alert">{error}</div>}
-        <div className="bg-[#ffe3cf] rounded-[30px] relative overflow-hidden md:px-11 px-6 pt-8 md:pb-9 text-center md:text-left">
-          <h1 className="!text-[clamp(42px,5vw,76px)] !leading-[1.1] mb-3 md:max-w-[55%] break-words">
-            Hello, <em>{name.split(' ')[0]}.</em>
-          </h1>
-          <p className="md:max-w-[50%]">
-            {pending.length
-              ? `${pending.length} ${pending.length === 1 ? 'deal is' : 'deals are'} ready for your review.`
-              : 'What can we help you source today?'}
-          </p>
-          <button className="btn black !h-12 !text-base mt-6" onClick={() => show('new')}>
-            <Plus size={18} />
-            New request
+        {items.map(([label, Icon]) => (
+          <button
+            key={label}
+            title={label}
+            aria-label={label}
+            aria-pressed={label === (panel || 'Chat')}
+            onClick={() => openPanel(label === 'Chat' ? '' : label)}
+          >
+            <Icon />
           </button>
-          <div className="flex items-end w-full max-w-[500px] mx-auto md:w-[47%] md:absolute md:right-[2%] md:bottom-1/2 md:translate-y-1/2">
-            {[0, 2, 4].map((i) => (
-              <div key={i} className={i === 2 ? 'w-[46%] -mx-[12%]' : 'w-[39%]'}>
-                <Mascot index={i} />
-              </div>
-            ))}
+        ))}
+        <div className="mt-auto">
+          <Theme dashboard />
+        </div>
+        <button title="Account" className="avatar" onClick={() => openPanel('Account')}>
+          {name[0].toUpperCase()}
+        </button>
+      </div>
+      <aside className="library">
+        <div className="flex items-center justify-between mb-6">
+          <Brand />
+          <button className="lg:hidden" title="Hide sidebar" onClick={() => collapse(true)}>
+            <X size={18} />
+          </button>
+        </div>
+        <button onClick={() => start()}>
+          <SquarePen />
+          New chat
+        </button>
+        <button onClick={() => show('new')}>
+          <Plus />
+          New request
+        </button>
+        <button onClick={() => openPanel('Team')}>
+          <span className="w-8 -mx-1">
+            <Mascot index={agent} />
+          </span>
+          {agents[agent][0]}
+          <ChevronRight className="ml-auto" />
+        </button>
+        <label className="searchbox">
+          <Search />
+          <input
+            value={query}
+            onChange={(e) => search(e.target.value)}
+            placeholder="Search this session"
+          />
+        </label>
+        {[true, false].map((pinned) => (
+          <div key={String(pinned)}>
+            <small>{pinned ? 'Pinned' : 'Recent chats'}</small>
+            {threads.map((t, i) => {
+              const title =
+                t.turns[0]?.q ||
+                rows.find((r) => r.id === t.order)?.product ||
+                agents[t.agent][0] + ' chat'
+              return t.pinned === pinned && title.toLowerCase().includes(query.toLowerCase()) ? (
+                <button
+                  key={i}
+                  disabled={busy}
+                  aria-pressed={active === i}
+                  onClick={() => {
+                    attach(null)
+                    pick(i)
+                    openPanel('')
+                    write('')
+                  }}
+                >
+                  <MessageCircle />
+                  <span className="truncate">{title}</span>
+                </button>
+              ) : null
+            })}
+            {pinned && !threads.some((t) => t.pinned) && (
+              <div className="text-xs opacity-60 px-3">Pin a chat to keep it here.</div>
+            )}
+          </div>
+        ))}
+        <small>Buying requests</small>
+        {rows
+          .filter((r) => r.product.toLowerCase().includes(query.toLowerCase()))
+          .map((r) => (
+            <button disabled={busy} key={r.id} onClick={() => start(agent, r.id)}>
+              <Package />
+              <span className="truncate">{r.product}</span>
+            </button>
+          ))}
+        <div className="mt-auto pt-8 text-xs text-[var(--muted)]">
+          {sample ? 'Sample workspace' : 'Private workspace'} ·{' '}
+          {sample ? 'Temporary chats' : saveState}
+        </div>
+      </aside>
+      <section className="talk">
+        <div className="bar">
+          <button className="mobile-menu" onClick={() => collapse(!collapsed)} title="Menu">
+            <Menu />
+          </button>
+          <button className="flex items-center gap-2" onClick={() => openPanel('Team')}>
+            <span className="w-10">
+              <Mascot index={agent} />
+            </span>
+            <b>{agents[agent][0]}</b>
+            <ChevronDown size={16} />
+          </button>
+          <div className="ml-auto flex gap-4">
+            <button
+              title="Pin chat"
+              aria-pressed={thread.pinned}
+              onClick={() => update({ pinned: !thread.pinned })}
+            >
+              <Pin fill={thread.pinned ? 'currentColor' : 'none'} />
+            </button>
+            <button title="Buying requests" onClick={() => openPanel('Requests')}>
+              <ListChecks />
+            </button>
+            <button title="Toggle work view" onClick={() => openPanel(panel ? '' : 'Browser')}>
+              <PanelRight />
+            </button>
           </div>
         </div>
-        <div className="grid sm:grid-cols-3 gap-3 md:gap-5 my-5">
-          {metrics.map(([Icon, label, value, tint]) => (
-            <div
-              key={label}
-              className="bg-white rounded-3xl border border-black/5 p-4 md:p-6 flex gap-4 items-center"
-            >
-              <span className={`grid place-items-center w-11 h-11 rounded-2xl shrink-0 ${tint}`}>
-                <Icon size={21} />
-              </span>
-              <div className="flex flex-1 items-center justify-between sm:block">
-                <div className="text-sm text-stone-600 font-medium">{label}</div>
-                <strong className="text-2xl md:text-3xl tracking-[-.055em] break-all">
-                  {value}
-                </strong>
+        <div ref={feed} className="transcript" role="log">
+          {!thread.turns.length ? (
+            <div className="welcome">
+              <div className="w-40 mx-auto">
+                <Mascot index={agent} />
               </div>
-            </div>
-          ))}
-        </div>
-        <div className="grid lg:grid-cols-[1fr_320px] gap-5 items-start">
-          <section className="rounded-3xl p-5 md:p-7 bg-white border border-black/5 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-              <h3 className="!text-2xl !mb-0">{tab ? tabs[tab] : 'Buying requests'}</h3>
-              <label className="flex items-center gap-2 border border-black/15 px-3 py-2 rounded-full text-sm">
-                <Search size={16} />
-                <input
-                  type="search"
-                  aria-label="Search requests"
-                  placeholder="Search requests"
-                  className="w-32"
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
-                />
-              </label>
-            </div>
-            {visible.map((r) => (
-              <button
-                className="group flex text-left gap-3 md:gap-5 items-center w-full py-4 border-t border-black/10"
-                key={r.id}
-                onClick={() => show(r.id)}
-              >
-                <Package className="hidden sm:block text-stone-400" />
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold truncate group-hover:text-orange-600">
-                    {r.product}
-                  </div>
-                  <div className="text-sm text-stone-500">
-                    {r.quantity.toLocaleString('en-IN')} units · {money(offer(r))} each
-                  </div>
-                </div>
-                <b className="hidden sm:block font-semibold">{money(offer(r) * r.quantity)}</b>
-                <span
-                  className={`text-xs font-semibold rounded-full px-3 py-1.5 ${r.status === 'Review' ? 'bg-amber-100 text-amber-900' : r.status === 'Approved' ? 'bg-emerald-100 text-emerald-900' : 'bg-stone-100'}`}
-                >
-                  {r.status}
-                </span>
-                <ChevronRight size={17} />
-              </button>
-            ))}
-            {!visible.length && (
-              <div className="text-center py-10">
-                <div className="max-w-32 mx-auto">
-                  <Mascot index={3} />
-                </div>
-                <strong className="text-xl">
-                  {query
-                    ? 'No matches'
-                    : tab === 1
-                      ? 'All caught up'
-                      : tab
-                        ? 'No decisions yet'
-                        : 'Start your first request'}
-                </strong>
-                <div className="mt-3">
-                  <button
-                    className="underline underline-offset-4"
-                    onClick={() => (query ? search('') : show('new'))}
-                  >
-                    {query ? 'Clear search' : 'Create a request'}
+              <h1>
+                {selected ? selected.product : `Hi ${name.split(' ')[0]}, what’s on your list?`}
+              </h1>
+              <p>
+                {selected
+                  ? `Let’s look at your ${selected.quantity} units together.`
+                  : agents[agent][2]}
+              </p>
+              <div className="flex flex-wrap justify-center gap-2 mt-6">
+                {[
+                  ['Compare offers', 'Quality checklist', 'Draft an enquiry'],
+                  ['Draft an enquiry', 'Lower the price', 'Compare suppliers'],
+                  ['Compare offers', 'Draft an enquiry', 'Check hidden fees'],
+                  ['How does pooling work?', 'Show savings', 'Separate delivery?'],
+                  ['Check hidden fees', 'Quality checklist', 'Compare offers'],
+                  ['Calculate savings', 'Check margin', 'Compare offers'],
+                ][agent].map((q) => (
+                  <button key={q} className="chip" onClick={() => send(q)}>
+                    {q}
                   </button>
-                </div>
+                ))}
               </div>
+            </div>
+          ) : (
+            thread.turns.map(({ q, a }, i) => (
+              <div key={i} className="exchange">
+                <div>{q}</div>
+                <div>{a || 'Thinking…'}</div>
+              </div>
+            ))
+          )}
+        </div>
+        <div className="compose-zone">
+          <div className="text-xs text-center mb-2 text-[var(--muted)]">
+            {live && tools.chat ? 'AI chat' : sample ? 'Guided demo' : 'Guided mode'} ·{' '}
+            {selected || (!sample && rows.length) ? 'Request' : 'Example'}:{' '}
+            <button className="underline underline-offset-2" onClick={() => openPanel('Quote')}>
+              {context.product}
+            </button>{' '}
+            {sample ? '· Simulated offers' : '· Buyer records'}
+          </div>
+          {error && (
+            <div role="alert" className="text-sm text-red-600">
+              {error}
+            </div>
+          )}
+          <form
+            className="composer"
+            onSubmit={(e) => {
+              e.preventDefault()
+              send(text)
+            }}
+          >
+            <Snow />
+            {media && (
+              <button type="button" onClick={() => attach(null)} className="chip mb-2">
+                {media.label} ×
+              </button>
             )}
-          </section>
-          <aside className="rounded-3xl p-7 bg-[#201f1c] text-white">
-            <h3 className="!text-2xl">Your AI team</h3>
-            <div className="grid grid-cols-3 gap-2 my-6">
-              {agents.map(([label], i) => (
+            <textarea
+              placeholder={`Message ${agents[agent][0]}…`}
+              value={text}
+              maxLength={3500}
+              onChange={(e) => write(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  send(text)
+                }
+              }}
+            />
+            <div className="flex gap-4 items-center">
+              <button type="button" title="New buying request" onClick={() => show('new')}>
+                <Plus />
+              </button>
+              <button
+                type="button"
+                className="mr-auto text-sm"
+                onClick={() => openPanel('Services')}
+              >
+                Tools
+              </button>
+              <MediaInput
+                enabled={live && !!tools.chat}
+                attach={attach}
+                warn={warn}
+                fill={write}
+                voice={!!tools.voice}
+              />
+              <VoiceInput fill={write} warn={warn} live={tools.voice} />
+              <button
+                className="send"
+                aria-label="Send"
+                disabled={(!text.trim() && !media) || busy}
+              >
+                <ArrowUp />
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+      {panel && (
+        <section className="work">
+          <div className="bar">
+            <strong>{panel === 'Browser' ? 'Cloud browser' : panel}</strong>
+            <button className="ml-auto" aria-label="Close work view" onClick={() => openPanel('')}>
+              <X />
+            </button>
+          </div>
+          <div className="work-body">
+            {panel === 'Team' &&
+              agents.map(([label, job], i) => (
                 <button
+                  className="entry"
+                  disabled={busy}
                   key={label}
-                  aria-label={label}
-                  aria-pressed={agent === i}
-                  className={`rounded-xl ${i === agent ? 'bg-white/15' : ''}`}
-                  onClick={() => choose(i)}
+                  onClick={() => start(i, thread.order)}
                 >
-                  <Mascot index={i} />
+                  <span className="w-20">
+                    <Mascot index={i} />
+                  </span>
+                  <span>
+                    <b>{label}</b>
+                    <br />
+                    {job}
+                  </span>
                 </button>
               ))}
-            </div>
-            <strong>{agents[agent][0]}</strong>
-            <p className="!text-stone-300 !text-sm mt-1">{agents[agent][2]}</p>
-            <div className="mt-5">
-              <Chat index={agent} key={agent} />
-            </div>
-          </aside>
-        </div>
-      </div>
+            {panel === 'Account' && (
+              <>
+                <h3>{name}</h3>
+                <p>
+                  {sample
+                    ? 'This demo is temporary. Sign up to save buying requests.'
+                    : 'Purchases and decisions are private to your account.'}
+                </p>
+                {sample ? (
+                  <a className="btn black mt-5" href="/signup">
+                    Sign up
+                  </a>
+                ) : (
+                  <button
+                    className="chip mt-5"
+                    onClick={() =>
+                      perform(async () => {
+                        await request({ action: 'logout' })
+                        if ((await (await fetch('/workspace')).json()).google) {
+                          const { signOut } = await import('next-auth/react')
+                          await signOut({ redirect: false })
+                        }
+                        location.replace('/')
+                      })
+                    }
+                  >
+                    Log out
+                  </button>
+                )}
+                <label className="field my-5">
+                  Buying preferences
+                  <textarea
+                    className="border rounded-xl p-3 w-full"
+                    value={preferences}
+                    maxLength={1000}
+                    onChange={(e) => remember(e.target.value)}
+                    placeholder="Delivery city, preferred terms, packaging…"
+                  />
+                </label>
+                <div className="text-sm">
+                  Shared with the model when you use AI chat. Avoid sensitive details.{' '}
+                  {sample ? 'Temporary demo' : saveState}
+                </div>
+                <button
+                  className="chip mt-4"
+                  onClick={() =>
+                    download(
+                      'workspace.json',
+                      JSON.stringify({ name, preferences, requests: rows, threads }, null, 2),
+                    )
+                  }
+                >
+                  Export workspace
+                </button>
+                <a className="block mt-6 underline" href="/">
+                  Back to home
+                </a>
+              </>
+            )}
+            {['Approvals', 'Requests'].includes(panel) && (
+              <>
+                <button className="btn black mb-5" onClick={() => show('new')}>
+                  New request <Plus size={16} />
+                </button>
+                <p>
+                  {pending.length} awaiting review ·{' '}
+                  {money(approved.reduce((sum, r) => sum + (sample ? saving(r) : variance(r)), 0))}{' '}
+                  {sample ? 'simulated savings' : 'below approved budgets'}
+                </p>
+                {(panel === 'Approvals' ? pending : rows).map((r) => (
+                  <button
+                    key={r.id}
+                    disabled={busy}
+                    className="entry"
+                    onClick={() => start(agent, r.id)}
+                  >
+                    <Package />
+                    <span>
+                      <b>{r.product}</b>
+                      <br />
+                      {r.status === 'Approved'
+                        ? r.ledger?.events.at(-1)?.label || r.status
+                        : r.status}{' '}
+                      · {r.quantity} units
+                    </span>
+                    <ChevronRight className="ml-auto" />
+                  </button>
+                ))}
+              </>
+            )}
+            {panel === 'Browser' && (
+              <>
+                {url ? (
+                  <>
+                    <iframe
+                      className="w-full h-[65dvh] rounded-xl"
+                      title="Hyperbrowser live view"
+                      referrerPolicy="no-referrer"
+                      sandbox="allow-scripts allow-same-origin allow-forms"
+                      src={url}
+                    />
+                    <button className="chip" onClick={() => browse('')}>
+                      Dismiss live view
+                    </button>
+                  </>
+                ) : (
+                  <div className="welcome">
+                    <div className="mini-browser">
+                      <Globe size={54} />
+                    </div>
+                    <h3>Where should we work?</h3>
+                    <p>
+                      {tools.browser
+                        ? 'Open a five-minute remote browser. You control navigation.'
+                        : 'Cloud browsing isn’t connected. Explore a simulated supplier comparison here instead.'}
+                    </p>
+                    {tools.browser && (
+                      <button
+                        disabled={busy}
+                        className="btn black mt-6"
+                        onClick={() =>
+                          perform(async () =>
+                            browse((await request({ action: 'service', tool: 'browser' })).url),
+                          )
+                        }
+                      >
+                        Start cloud session
+                      </button>
+                    )}
+                    <button className="chip mt-5" onClick={() => openPanel('Quote')}>
+                      Open quote comparison
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+            {panel === 'Services' && (
+              <>
+                <p>Workspace connections</p>
+                <div className="text-sm my-3">
+                  When configured, AI chat shares recent messages and the displayed order with your
+                  team model. Voice notes go to Whisper. Other tools require a separate action.
+                </div>
+                {tools.chat && (
+                  <label className="flex gap-3 py-4">
+                    <input
+                      type="checkbox"
+                      checked={live}
+                      onChange={(e) => {
+                        allow(e.target.checked)
+                        attach(null)
+                      }}
+                    />
+                    Enable AI for this tab, including sharing buyer preferences, attached frames and
+                    the displayed request’s quotes.
+                  </label>
+                )}
+                <p>
+                  Connected tools share a daily limit of 100 requests per account, resetting at
+                  midnight UTC. Failed calls may count.
+                </p>
+                {services.map(([key, title, provider]) => (
+                  <div key={key} className="entry">
+                    <span>
+                      <b>{title}</b>
+                      <br />
+                      {provider}
+                    </span>
+                    <span className="ml-auto text-xs">
+                      {tools[key] ? 'Configured' : 'Not connected'}
+                    </span>
+                  </div>
+                ))}
+                {uid && <div className="mt-4 text-sm break-all">Account ID: {uid}</div>}
+              </>
+            )}
+            {panel === 'Quote' && (
+              <>
+                {!sample ? (
+                  <>
+                    <small>Supplier quotes</small>
+                    <h3>{(selected || rows[0])?.product || 'New request'}</h3>
+                    <p className="whitespace-pre-line my-6">
+                      {selected || rows[0]
+                        ? summary(selected || rows[0])
+                        : 'Set a budget and ask suppliers for quotes.'}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <small>Simulated comparison</small>
+                    <h3 className="mt-4">{context.product}</h3>
+                    <p>
+                      {context.quantity} units · {money(context.paise)} maximum each
+                    </p>
+                    {[
+                      ['PackPro', offer(context)],
+                      ['JarWala', Math.round(context.paise * 0.98)],
+                      ['Shree Packaging', Math.round((context.paise * 154) / 150)],
+                    ].map(([label, price]) => (
+                      <div className="entry" key={label}>
+                        {label}
+                        <b className="ml-auto">{money(Number(price))}</b>
+                      </div>
+                    ))}
+                    <div className="my-6 font-semibold text-2xl">
+                      {money(saving(context))} below budget
+                    </div>
+                  </>
+                )}
+                <button
+                  className="btn black"
+                  onClick={() => show(selected?.id || rows[0]?.id || 'new')}
+                >
+                  {selected || rows.length
+                    ? sample
+                      ? 'Review request'
+                      : 'Quotes & tracking'
+                    : 'New request'}
+                </button>
+                {selected && (
+                  <div className="grid gap-3 mt-6">
+                    {services.slice(3).map(([key, label]) => (
+                      <button
+                        className="chip"
+                        disabled={
+                          busy ||
+                          !tools[key] ||
+                          (key === 'payment' && selected.status !== 'Approved')
+                        }
+                        key={key}
+                        onClick={() => run(key)}
+                      >
+                        {label}
+                        {!tools[key]
+                          ? ' · Not connected'
+                          : key === 'payment' && selected.status !== 'Approved'
+                            ? ' · Approval needed'
+                            : ''}
+                      </button>
+                    ))}
+                    {payment && (
+                      <a href={payment} target="_blank" rel="noreferrer">
+                        Open test link
+                      </a>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+            {notice && <p role="status">{notice}</p>}
+            {error && <p role="alert">{error}</p>}
+          </div>
+        </section>
+      )}
       <dialog
         ref={modal}
         onCancel={(e) => {
@@ -322,7 +857,7 @@ export default function Board({
       >
         <div className="p-6 sm:p-9">
           <div className="flex justify-between mb-6 items-center">
-            <small>Supplier simulation</small>
+            <small>{sample ? 'Supplier simulation' : 'Buying request'}</small>
             <button disabled={busy} onClick={() => modal.current?.close()} aria-label="Close">
               <X />
             </button>
@@ -344,7 +879,9 @@ export default function Board({
                     ? crypto.randomUUID()
                     : (await request({ action: 'buy', ...item })).id
                   setRows([{ ...item, id: next, status: 'Review' }, ...rows])
-                  select(0)
+                  change([...threads, empty(agent, next)])
+                  pick(threads.length)
+                  openPanel('Quote')
                   search('')
                   open(next)
                 })
@@ -389,7 +926,8 @@ export default function Board({
                 </label>
               </div>
               <button className="btn orange w-full" disabled={busy}>
-                {busy ? 'Saving…' : 'Compare offers'} <ArrowRight size={18} />
+                {busy ? 'Saving…' : sample ? 'Compare offers' : 'Create request'}{' '}
+                <ArrowRight size={18} />
               </button>
             </form>
           )}
@@ -399,59 +937,85 @@ export default function Board({
               <p>
                 {row.quantity} units · {money(row.paise)} max per unit
               </p>
-              <div className="bg-white p-5 rounded-2xl my-5 space-y-4">
-                {[
-                  [
-                    'Shree Packaging',
-                    Math.round((row.paise * 154) / 150),
-                    'Over budget after freight',
-                  ],
-                  ['JarWala', Math.round(row.paise * 0.98), 'Standard offer'],
-                  ['PackPro', offer(row), 'Pooled · freight & GST included'],
-                ].map(([label, price, note]) => (
-                  <div className="flex justify-between gap-2" key={label}>
-                    <div>
-                      <b>{label}</b>
-                      <div className="text-sm text-stone-500">{note}</div>
-                    </div>
-                    <strong>{money(Number(price))}</strong>
-                  </div>
-                ))}
-              </div>
-              <div className="flex justify-between font-semibold text-xl">
-                PackPro total <span>{money(offer(row) * row.quantity)}</span>
-              </div>
-              <div className="text-emerald-800 font-medium mt-2">
-                Savings vs. budget: {money(saving(row))}
-              </div>
-              <p className="!text-sm my-4">
-                Example offers use fixed rates. No payment or order will be made.
-              </p>
-              <div className="mb-5">
-                <Chat key={row.id} index={2} item={row} />
-              </div>
-              {row.status === 'Review' ? (
-                <div className="flex gap-3">
-                  <button
-                    disabled={busy}
-                    className="btn outlineBtn flex-1"
-                    onClick={() => decide('Declined')}
-                  >
-                    Decline
-                  </button>
-                  <button
-                    disabled={busy}
-                    className="btn black flex-1"
-                    onClick={() => decide('Approved')}
-                  >
-                    Approve <Check size={18} />
-                  </button>
-                </div>
+              {!sample ? (
+                <Sourcing
+                  row={row}
+                  busy={busy}
+                  save={(data) =>
+                    perform(async () => {
+                      const result = await request({
+                        ...data,
+                        id: row.id,
+                        version: row.ledger?.events.length || 0,
+                      })
+                      setRows((all) =>
+                        all.map((item) =>
+                          item.id === row.id
+                            ? { ...item, status: result.status, ledger: result.ledger }
+                            : item,
+                        ),
+                      )
+                    })
+                  }
+                />
               ) : (
-                <button className="btn black w-full" onClick={() => modal.current?.close()}>
-                  {row.status} · Done
-                </button>
-              )}
+                <>
+                  {' '}
+                  <div className="bg-white p-5 rounded-2xl my-5 space-y-4">
+                    {[
+                      [
+                        'Shree Packaging',
+                        Math.round((row.paise * 154) / 150),
+                        'Over budget after freight',
+                      ],
+                      ['JarWala', Math.round(row.paise * 0.98), 'Standard offer'],
+                      ['PackPro', offer(row), 'Pooled · freight & GST included'],
+                    ].map(([label, price, note]) => (
+                      <div className="flex justify-between gap-2" key={label}>
+                        <div>
+                          <b>{label}</b>
+                          <div className="text-sm text-stone-500">{note}</div>
+                        </div>
+                        <strong>{money(Number(price))}</strong>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex justify-between font-semibold text-xl">
+                    PackPro total <span>{money(offer(row) * row.quantity)}</span>
+                  </div>
+                  <div className="text-emerald-800 font-medium mt-2">
+                    Savings vs. budget: {money(saving(row))}
+                  </div>
+                  <p className="!text-sm my-4">
+                    Example offers use fixed rates. No payment or order will be made.
+                  </p>
+                  <div className="mb-5">
+                    <Chat key={row.id} index={2} item={row} />
+                  </div>
+                  {row.status === 'Review' ? (
+                    <div className="flex gap-3">
+                      <button
+                        disabled={busy}
+                        className="btn outlineBtn flex-1"
+                        onClick={() => decide('Declined')}
+                      >
+                        Decline
+                      </button>
+                      <button
+                        disabled={busy}
+                        className="btn black flex-1"
+                        onClick={() => decide('Approved')}
+                      >
+                        Approve <Check size={18} />
+                      </button>
+                    </div>
+                  ) : (
+                    <button className="btn black w-full" onClick={() => modal.current?.close()}>
+                      {row.status} · Done
+                    </button>
+                  )}
+                </>
+              )}{' '}
             </>
           )}
           {error && (

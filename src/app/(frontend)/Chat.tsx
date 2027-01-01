@@ -13,7 +13,7 @@ const prompts = [
   'Any hidden fees?',
   'Show the savings',
 ]
-function answer(q: string, i: number, item: Item) {
+export function answer(q: string, i: number, item: Item) {
   const { quantity: n, paise: max, product } = item,
     unit = offer(item),
     standard = Math.round(max * 0.98),
@@ -68,12 +68,12 @@ function answer(q: string, i: number, item: Item) {
 }
 export default function Chat({
   index,
-  floating = false,
+
   item,
   example = false,
 }: {
   index: number
-  floating?: boolean
+
   item?: Item
   example?: boolean
 }) {
@@ -94,12 +94,12 @@ export default function Chat({
   return (
     <>
       <button
-        className={floating ? 'chat-fab' : 'btn outlineBtn ask'}
+        className="btn outlineBtn ask"
         onClick={() => ref.current?.showModal()}
         aria-label={`Chat with ${agents[index][0]}`}
       >
         <MessageCircle size={20} />
-        <span>{floating ? 'Ask an agent' : `Chat with ${agents[index][0]}`}</span>
+        <span>{`Chat with ${agents[index][0]}`}</span>
       </button>
       <dialog
         ref={ref}

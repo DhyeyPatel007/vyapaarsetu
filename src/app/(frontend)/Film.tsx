@@ -14,7 +14,7 @@ export default function Film() {
         }}
       >
         <Play size={16} fill="currentColor" />
-        Watch film <span className="text-sm opacity-60">0:36</span>
+        Watch film <span className="text-sm opacity-60">1:12</span>
       </button>
       <dialog
         className="film"
@@ -28,7 +28,7 @@ export default function Film() {
         <div className="flex justify-between items-center p-5">
           <strong>VyapaarSetu · The film</strong>
           <div className="flex gap-5">
-            <a href="/vyapaarsetu.mp4" download aria-label="Download film">
+            <a href="/vyapaarsetu.mp4?v=3" download aria-label="Download film">
               <Download size={20} />
             </a>
             <button onClick={() => modal.current?.close()} aria-label="Close film">
@@ -38,12 +38,12 @@ export default function Film() {
         </div>
         <video
           ref={movie}
-          src="/vyapaarsetu.mp4"
+          src="/vyapaarsetu.mp4?v=3"
           className="aspect-video w-full max-h-[75dvh]"
           playsInline
           controls
           preload="none"
-          aria-label="Six agents pool a 1,000-jar order and save ₹1,100 in a simulation. Instrumental music only."
+          aria-label="Six agents pool a 1,000-jar order and save ₹1,100 in a simulation. Narrated in English."
         />
       </dialog>
     </>

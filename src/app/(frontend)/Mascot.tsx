@@ -22,7 +22,10 @@ export default function Mascot({ index }: { index: number }) {
       ref={el}
       aria-hidden
       className={`buddy b${index}`}
-      style={{ backgroundImage: `url(/body${index}.webp)`, animationDelay: `-${index * 0.63}s` }}
+      style={{
+        backgroundImage: `url(/body${index}.webp?v=4)`,
+        animationDelay: `-${index * 0.63}s`,
+      }}
     >
       <span className="gaze">
         <i />

@@ -144,3 +144,9 @@
 *.stl                filter=lfs diff=lfs merge=lfs -text
 *.nc                 filter=lfs diff=lfs merge=lfs -text
 *.mat                filter=lfs diff=lfs merge=lfs -text
+# Small UI sprites must decode even in checkouts without an LFS smudge step.
+public/body*.webp -filter -diff -merge -text
+public/vyapaarsetu.mp4 -filter -diff -merge -text
+public/voyage.webp -filter -diff -merge -text
+public/founder.webp -filter -diff -merge -text
+public/alps.webp -filter -diff -merge -text

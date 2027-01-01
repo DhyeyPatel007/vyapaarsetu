@@ -1,4 +1,5 @@
 'use client'
+import GoogleButton from './GoogleButton'
 import { useState } from 'react'
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import Theme from './Theme'
@@ -48,6 +49,7 @@ export default function Account({ signup = false }: { signup?: boolean }) {
           <p className="mb-8">
             {signup ? 'Create your buying workspace.' : 'Sign in to your buying workspace.'}
           </p>
+          <GoogleButton />
           {signup && (
             <label className="field">
               Your name

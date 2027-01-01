@@ -12,3 +12,28 @@ separate invoices and hidden identities), deterministic typed money math
 30-second voice approval gate.
 
 GHCI 27 Round 2 prototype. Design and briefs live in `docs/`.
+
+## Services
+
+| Service | Provider |
+|---|---|
+| Cloud browser + live view | Hyperbrowser |
+| Database / CMS | Payload (Figma Make) |
+| Frontend + backend | Next.js |
+| LLM agents | OpenAI-compatible, team key |
+| Voice transcription | Whisper API |
+| WhatsApp negotiation | WhatsApp Business API |
+| Email / invoices | Resend |
+| Payments | Razorpay test mode |
+| Auth | NextAuth, Google + password |
+
+Env vars (set in hosting, never commit): `HYPERBROWSER_API_KEY`,
+`APP_OPENAI_API_KEY`, `WHISPER_KEY`, `RESEND_API_KEY`, `RESEND_FROM`,
+`INVOICE_TO`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TO`,
+`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `AUTH_SECRET`,
+`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `SERVICE_USER_ID`,
+`NEXT_PUBLIC_SITE_URL`. Build outside Figma Make also needs `FIGMA_EID`.
+
+Checks: `node --test tests/procurement.test.mjs`, `pnpm exec tsc --noEmit`.
+See `RELEASE.md` before inviting buyers. Approval records intent only;
+do not route real money through the test checkout.

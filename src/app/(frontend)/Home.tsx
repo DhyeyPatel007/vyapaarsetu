@@ -1,25 +1,17 @@
 'use client'
+import gsap from 'gsap'
 import { agents } from './agents'
 import Chat from './Chat'
 import Theme from './Theme'
 import Film from './Film'
 import Mascot from './Mascot'
 import { useEffect, useRef, useState } from 'react'
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  Menu,
-  Play,
-  Plus,
-  X,
-} from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Menu, Play, Plus, X } from 'lucide-react'
 
 const site = ''
 const links = [
   ['how', 'How it works'],
+  ['workspace', 'Workspace'],
   ['agents', 'AI agents'],
   ['pricing', 'Pricing'],
   ['faq', 'FAQ'],
@@ -28,7 +20,7 @@ const steps = [
   {
     agent: 2,
     title: 'Tell us what you need',
-    copy: 'Start with a voice note. Your Lead turns the details into a brief for the whole team.',
+    copy: 'Start with a voice note. Kito turns the details into a brief for the whole team.',
     rows: [
       ['Food-grade jars', '1,000'],
       ['Maximum per jar', '₹15.00'],
@@ -38,7 +30,7 @@ const steps = [
   {
     agent: 4,
     title: 'Compare real costs',
-    copy: 'The team finds suppliers and negotiates in parallel. Guard catches hidden freight that puts one offer over budget.',
+    copy: 'The team finds suppliers and negotiates in parallel. Aster catches hidden freight that puts one offer over budget.',
     rows: [
       ['Shree Packaging', '₹14.45'],
       ['Missing freight', '+ ₹0.95'],
@@ -68,16 +60,24 @@ const steps = [
 ]
 const faq = [
   [
+    'How do I use my own supplier quotes?',
+    'Sign in, create a buying request and download the RFQ. Send it to suppliers yourself. Enter each reply with freight and tax, approve a quote within budget, then download the purchase order draft. You record dispatch and receipt manually.',
+  ],
+  [
+    'What is saved or shared?',
+    'Signed-in workspaces save requests, quotes, milestones, preferences and recent chats (up to 40 conversations with 60 turns each). Export these from Account. AI is optional: enabling it shares recent context and attachments with the configured provider. Review Tools before sharing confidential information.',
+  ],
+  [
     'Can I place a real order today?',
     'Not yet. The demo uses simulated suppliers and example orders. You can explore the full buying process without placing an order or paying anything.',
   ],
   [
     'What do other founders see?',
-    'Your identity, prices and order details stay private. The team pools quantities, not invoices. Each founder gets a separate invoice and delivery.',
+    'Your requests stay in your account. Pooling is illustrated in the demo only.',
   ],
   [
     'Can the agents spend my money?',
-    'No. They can find and negotiate deals, but only you can approve a purchase. Declining a deal ends the process without an order.',
+    'No. Approvals record your decision. You send the order and pay the supplier separately.',
   ],
   [
     'How are savings calculated?',
@@ -91,11 +91,11 @@ const faq = [
 export function Brand() {
   return (
     <a href="/" className="brand">
-      <svg width="39" height="34" viewBox="0 0 40 34" fill="var(--accent)" aria-hidden="true">
-        <path d="M0 3h11l9 18L29 3h11L25 31H15z" />
-        <path d="M14 3h12l-6 12z" />
-      </svg>
-      VyapaarSetu
+      <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+        <path fill="#ff6434" d="M1 7H12Q17 7 20 14L29 34L25 44Q18 44 15 37Z" />
+        <path fill="#ffae53" d="M19 42Q23 40 26 29L32 12Q34 5 42 5H48L33 38Q29 47 19 42" />
+      </svg>{' '}
+      <span>VyapaarSetu</span>
     </a>
   )
 }
@@ -263,6 +263,25 @@ function Demo({ close }: { close: () => void }) {
   )
 }
 export default function App() {
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const ctx = gsap.context(() => {
+      gsap
+        .timeline()
+        .from('.splash path', {
+          y: 35,
+          opacity: 0,
+          stagger: 0.085,
+          duration: 0.44,
+          ease: 'back.out(2)',
+        })
+        .from('.splash span', { opacity: 0, x: 25, duration: 0.34 }, 0.3)
+        .to('.splash', { yPercent: -101, duration: 0.52, ease: 'power3.inOut' }, 0.88)
+        .from('.intro>*', { y: 22, opacity: 0, stagger: 0.08, duration: 0.5 }, 1.1)
+    })
+    return () => ctx.revert()
+  }, [])
+  const [units, amount] = useState(1000)
   const [demo, show] = useState(false)
   const [step, setStep] = useState(0)
   const [selected, choose] = useState(2)
@@ -274,41 +293,38 @@ export default function App() {
   )
   return (
     <div id="top">
-      <Header />
-      <main>
+      <div className="splash" aria-hidden="true" inert>
+        <Brand />
+      </div>
+      <div className="dawn">
+        <Header />
         <section className="hero">
           <div className="intro">
             <h1>
               Small orders.
               <br />
-              Big buying{' '}
-              <em>
-                power.
-                <svg viewBox="0 0 245 18" preserveAspectRatio="none" aria-hidden="true">
-                  <path
-                    fill="currentColor"
-                    d="M3 13Q105 -8 231 7Q253 11 237 12Q131 4 9 18Q-4 18 3 13"
-                  />
-                </svg>
-              </em>
+              Big buying
+              <br />
+              <em>power.</em>
             </h1>
             <p>
-              Six AI agents source suppliers, negotiate prices, and pool orders to get your small
-              business bulk rates.
+              Turn supplier quotes into a buying decision. Compare delivered costs, draft enquiries
+              and track orders in one workspace.
             </p>
             <div className="actions">
-              {play}
+              <a className="btn orange" href="/preview">
+                Try the workspace <ArrowUpRight size={18} />
+              </a>
               <Film />
             </div>
           </div>
-          <div className="hero-team">
-            <img src="/team-cutout.webp" alt="The six VyapaarSetu AI agents" width="1792" height="768" />
-          </div>
         </section>
+      </div>
+      <main>
         <section id="how" className="dark">
           <div className="wrap split">
             <div>
-              <small>How it works</small>
+              <small>How it works · simulated example</small>
               <h2>
                 One request.
                 <br />
@@ -352,9 +368,85 @@ export default function App() {
             </div>
           </div>
         </section>
+        <Showcase />
+        <section className="wrap">
+          <small>Buying briefs</small>
+          <h2>
+            What do you <em>make?</em>
+          </h2>
+          <div className="grid md:grid-cols-3 gap-6">
+            {[
+              ['Coffee', 'Compare 500 valve bags with and without custom printing.'],
+              ['Skincare', 'Check if the pump and cap are included in my bottle quote.'],
+              ['Apparel', 'Draft a request for 2,000 woven labels with a sample first.'],
+            ].map(([title, q]) => (
+              <a
+                key={title}
+                href={'/preview?brief=' + encodeURIComponent(q)}
+                className="border-t border-current/30 pt-6 group"
+              >
+                <h3 className="flex justify-between">
+                  {title}
+                  <ArrowUpRight className="group-hover:translate-x-1 transition" />
+                </h3>
+                <p>{q}</p>
+              </a>
+            ))}
+          </div>
+        </section>
+        <section className="dark">
+          <div className="wrap split">
+            <h2>
+              Before you <em>approve.</em>
+            </h2>
+            <div>
+              {[
+                'Check freight and GST against your unit limit.',
+                'Request a sample and confirm delivery dates.',
+                'Review the final total. Demo approvals never place orders.',
+              ].map((x) => (
+                <div key={x} className="flex gap-4 py-5 border-b border-white/25 text-lg">
+                  <Check className="shrink-0 text-orange-400" />
+                  {x}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+        <section className="wrap split" id="estimate">
+          <div>
+            <small>Interactive example</small>
+            <h2>
+              See the <em>difference.</em>
+            </h2>
+            <p>
+              Move the slider to compare a ₹15 budget with a simulated ₹13.90 pooled rate per jar,
+              before fees.
+            </p>
+          </div>
+          <div>
+            <div className="flex justify-between font-semibold text-xl">
+              <label htmlFor="jars">Order size</label>
+              {units.toLocaleString('en-IN')} jars
+            </div>
+            <input
+              className="w-full my-7 accent-[var(--accent)]"
+              type="range"
+              id="jars"
+              min={100}
+              max={10000}
+              step={100}
+              value={units}
+              onChange={(e) => amount(+e.target.value)}
+            />
+            <small>Estimated savings</small>
+            <h2>₹{Math.round(units * 1.1).toLocaleString('en-IN')}</h2>
+            {play}
+          </div>
+        </section>
         <div className="wrap split info">
           <section id="pricing">
-            <small>Launch pricing</small>
+            <small>Proposed pricing · no billing today</small>
             <h2>
               Pricing, <em>plainly.</em>
             </h2>
@@ -378,12 +470,121 @@ export default function App() {
           </section>
         </div>
       </main>
-      <footer>
-        <Brand />
-        <a href="#top">Back to top ↑</a>
+      <footer className="end">
+        <div className="grid gap-10 md:grid-cols-[2fr_1fr_1fr] w-full">
+          <div>
+            <Brand />
+            <p className="my-5">Your business. Your buying team.</p>
+            <a href="/signup" className="btn orange">
+              Create workspace <ArrowUpRight size={17} />
+            </a>
+          </div>
+          <div>
+            <small>Product</small>
+            {links.map(([id, label]) => (
+              <a key={id} href={'#' + id}>
+                {label}
+              </a>
+            ))}
+          </div>
+          <div>
+            <small>Explore</small>
+            <a href="/preview">Sample workspace</a>
+            <a href="#estimate">Savings calculator</a>
+            <a href="/login">Sign in</a>
+            <a href="/vyapaarsetu.mp4" download>
+              Download film
+            </a>
+          </div>
+        </div>
+        <div className="border-t border-current/20 pt-6 mt-16 flex flex-wrap gap-4 justify-between text-sm">
+          <span>© VyapaarSetu · TEAM SON</span>
+          <span>Supplier offers are simulations.</span>
+          <a href="#top">Back to top ↑</a>
+        </div>
       </footer>
-      <Chat floating index={2} />
+
       {demo && <Demo close={() => show(false)} />}
     </div>
+  )
+}
+
+function Showcase() {
+  const [i, set] = useState(0)
+  const [name, q, a, price, detail] = [
+    [
+      'Freight',
+      'Is ₹14.45 really the best offer?',
+      'Delivery adds ₹950. That puts this quote ₹400 over your limit.',
+      '₹15,400',
+      'Over budget',
+    ],
+    [
+      'Pooling',
+      'What if we pool five orders?',
+      'At 5,000 jars, the sample rate drops to ₹13.90 delivered. Your share stays at 1,000 jars.',
+      '₹13,900',
+      'Delivered',
+    ],
+    [
+      'Savings',
+      'How much would I save?',
+      'Against your ₹15,000 ceiling, that leaves ₹1,100 before fees.',
+      '₹1,100',
+      'Under budget',
+    ],
+  ][i]
+  const id = [4, 3, 5][i]
+  return (
+    <section id="workspace" className="bg-[#cbded5] text-[#112e29]">
+      <div className="wrap">
+        <small>Inside the workspace</small>
+        <h2>
+          One order. <em>Three questions.</em>
+        </h2>
+        <div className="grid md:grid-cols-[1fr_3fr] rounded-3xl overflow-hidden shadow-xl bg-[#fafbf7]">
+          <div className="flex md:flex-col p-3 gap-1 bg-[#193d36] text-white">
+            {['Freight', 'Pooling', 'Savings'].map((x, j) => (
+              <button
+                key={x}
+                aria-pressed={i === j}
+                onClick={() => set(j)}
+                className="rounded-xl flex-1 md:flex-none text-left p-3 aria-pressed:bg-white/20 hover:bg-white/10"
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+          <div className="p-6 md:p-12">
+            <div className="flex justify-between border-b border-black/15 pb-5">
+              <b>1,000 food-grade jars</b>Sample
+            </div>
+            <div
+              key={name}
+              className="stage grid sm:grid-cols-[2fr_1fr] gap-6 items-center py-8 min-h-64"
+              aria-live="polite"
+            >
+              <div>
+                <div className="ml-auto w-fit bg-[#e6ede6] rounded-2xl px-5 py-3">{q}</div>
+                <div className="flex items-center gap-2 mt-4">
+                  <div className="w-16">
+                    <Mascot index={id} />
+                  </div>
+                  <b>{agents[id][0]}</b>
+                </div>
+                {a}
+              </div>
+              <div className="rounded-2xl p-6 bg-[#ffe4cd]">
+                {detail}
+                <div className="text-3xl tracking-tight font-semibold">{price}</div>
+              </div>
+            </div>
+            <a href="/preview" className="btn black">
+              Open workspace <ArrowUpRight size={18} />
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
   )
 }
