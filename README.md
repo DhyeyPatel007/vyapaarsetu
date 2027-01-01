@@ -18,7 +18,7 @@ GHCI 27 Round 2 prototype. Design and briefs live in `docs/`.
 | Service | Provider |
 |---|---|
 | Cloud browser + live view | Hyperbrowser |
-| Database / CMS | Payload (Figma Make) |
+| Database / CMS | Neon Postgres + Payload |
 | Frontend + backend | Next.js |
 | LLM agents | OpenAI-compatible, team key |
 | Voice transcription | Whisper API |
@@ -32,7 +32,7 @@ Env vars (set in hosting, never commit): `HYPERBROWSER_API_KEY`,
 `INVOICE_TO`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TO`,
 `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `AUTH_SECRET`,
 `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `SERVICE_USER_ID`,
-`NEXT_PUBLIC_SITE_URL`. Build outside Figma Make also needs `FIGMA_EID`.
+`NEXT_PUBLIC_SITE_URL`. `DATABASE_URL` and `PAYLOAD_SECRET` required.
 
 Checks: `node --test tests/procurement.test.mjs`, `pnpm exec tsc --noEmit`.
 See `RELEASE.md` before inviting buyers. Approval records intent only;
