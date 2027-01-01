@@ -1,3 +1,4 @@
+import { normalize } from '@/lib/business'
 import type { Order } from '@/lib/procurement'
 import { parseThreads } from '@/lib/chat-state'
 import { redirect } from 'next/navigation'
@@ -7,6 +8,16 @@ export default async function Dashboard() {
   const active = await auth.session()
   if (!active) redirect('/login')
   const { payload, user } = active
+  const profile = (
+    await payload.find({
+      collection: 'businesses',
+      user,
+      overrideAccess: false,
+      where: { owner: { equals: user.id } },
+      limit: 1,
+      depth: 0,
+    })
+  ).docs[0]
   const { docs } = await payload.find({
     collection: 'purchases',
     user,
@@ -34,6 +45,8 @@ export default async function Dashboard() {
   })
   return (
     <Board
+      initialProfile={profile ? normalize(profile.details) : undefined}
+      contact={user.email.endsWith('@oauth.invalid') ? '' : user.email}
       remembered={parseThreads(history[0]?.threads) || undefined}
       name={user.name}
       initial={docs.map(({ ledger, ...row }) => ({

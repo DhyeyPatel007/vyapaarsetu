@@ -1,3 +1,4 @@
+import { Businesses } from './collections/Businesses'
 import { ServiceUsage } from './collections/ServiceUsage'
 import { Chats } from './collections/Chats'
 import { Users } from './collections/Users'
@@ -39,7 +40,7 @@ export default buildConfig({
     fallbackLanguage: 'en',
     supportedLanguages: { en: adminLanguage },
   },
-  collections: [Admins, Media, Folders, Tags, Users, Purchases, Chats, ServiceUsage],
+  collections: [Admins, Media, Folders, Tags, Users, Purchases, Chats, ServiceUsage, Businesses],
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },

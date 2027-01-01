@@ -1,3 +1,5 @@
+import { normalize, brief } from '@/lib/business'
+import { lookup, validate } from '@/lib/postal'
 import { transition, type Order } from '@/lib/procurement'
 import { parseThreads } from '@/lib/chat-state'
 import { configured } from '@/auth'
@@ -6,7 +8,10 @@ import { auth } from '@/lib/app-auth'
 import config from '@payload-config'
 import { getPayload } from 'payload'
 const fail = (error: string, status = 400) => Response.json({ error }, { status })
-export async function GET() {
+export async function GET(req: Request) {
+  const term = new URL(req.url).searchParams.get('places')
+  if (term !== null)
+    return Response.json(lookup(term), { headers: { 'Cache-Control': 'private, max-age=300' } })
   return Response.json(
     { active: !!(await auth.session()), google: configured() },
     { headers: { 'Cache-Control': 'private, no-store' } },
@@ -69,6 +74,26 @@ export async function POST(req: Request) {
       const session = await auth.session()
       if (!session) return fail('Sign in again to continue.', 401)
       const { payload, user } = session
+      const scope = { collection: 'businesses', user, overrideAccess: false, depth: 0 } as const
+      const profile = (
+        await payload.find({ ...scope, where: { owner: { equals: user.id } }, limit: 1 })
+      ).docs[0]
+      if (action === 'profile') {
+        const details = normalize(data.details),
+          errors = validate(details)
+        if (Object.keys(errors).length)
+          return Response.json(
+            { errors, error: 'Correct the highlighted fields.' },
+            { status: 422 },
+          )
+        if (data.confirm !== true) return fail('Confirm your information before saving.')
+        const opts = { ...scope, context: { onboard: true } }
+        if (profile) await payload.update({ ...opts, id: profile.id, data: { details } })
+        else await payload.create({ ...opts, data: { owner: user.id, details } })
+        return Response.json({ ok: true })
+      }
+      if (!profile && !(action === 'service' && data.tool === 'status'))
+        return fail('Complete your business profile first.', 403)
       if (action === 'remember') {
         const threads = parseThreads(data.threads)
         const preferences = data.preferences
@@ -106,31 +131,36 @@ export async function POST(req: Request) {
                   depth: 0,
                 })
               : undefined
-          const result = await service(String(user.id), data, order, async (tool) => {
-            const now = new Date(),
-              day = now.toISOString().slice(0, 10)
-            const scope = {
-              collection: 'service-usage',
-              user,
-              overrideAccess: false,
-              depth: 0,
-            } as const
-            const { totalDocs } = await payload.count({
-              ...scope,
-              where: {
-                owner: { equals: user.id },
-                createdAt: { greater_than_equal: day + 'T00:00:00.000Z' },
-              },
-            })
-            if (totalDocs >= 100) return false
-            // A unique daily slot prevents concurrent requests spending the same allowance.
-            await payload.create({
-              ...scope,
-              context: { reserve: true },
-              data: { owner: user.id, slot: `${user.id}:${day}:${totalDocs}`, tool },
-            })
-            return true
-          })
+          const result = await service(
+            String(user.id),
+            { ...data, buyer: profile ? brief(normalize(profile.details)) : '' },
+            order,
+            async (tool) => {
+              const now = new Date(),
+                day = now.toISOString().slice(0, 10)
+              const scope = {
+                collection: 'service-usage',
+                user,
+                overrideAccess: false,
+                depth: 0,
+              } as const
+              const { totalDocs } = await payload.count({
+                ...scope,
+                where: {
+                  owner: { equals: user.id },
+                  createdAt: { greater_than_equal: day + 'T00:00:00.000Z' },
+                },
+              })
+              if (totalDocs >= 100) return false
+              // A unique daily slot prevents concurrent requests spending the same allowance.
+              await payload.create({
+                ...scope,
+                context: { reserve: true },
+                data: { owner: user.id, slot: `${user.id}:${day}:${totalDocs}`, tool },
+              })
+              return true
+            },
+          )
           return 'error' in result && result.error ? fail(result.error) : Response.json(result)
         } catch {
           return fail('Service unavailable. Check configuration and request details.', 502)

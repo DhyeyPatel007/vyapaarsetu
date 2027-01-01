@@ -165,6 +165,7 @@ export interface Config {
     purchases: Purchase;
     chats: Chat;
     'service-usage': ServiceUsage;
+    businesses: Business;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -181,6 +182,7 @@ export interface Config {
     purchases: PurchasesSelect<false> | PurchasesSelect<true>;
     chats: ChatsSelect<false> | ChatsSelect<true>;
     'service-usage': ServiceUsageSelect<false> | ServiceUsageSelect<true>;
+    businesses: BusinessesSelect<false> | BusinessesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -562,6 +564,43 @@ export interface ServiceUsage {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "businesses".
+ */
+export interface Business {
+  id: string;
+  owner: string | User;
+  details:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -615,6 +654,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'service-usage';
         value: string | ServiceUsage;
+      } | null)
+    | ({
+        relationTo: 'businesses';
+        value: string | Business;
       } | null);
   globalSlug?: string | null;
   user:
@@ -851,6 +894,18 @@ export interface ServiceUsageSelect<T extends boolean = true> {
   owner?: T;
   slot?: T;
   tool?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "businesses_select".
+ */
+export interface BusinessesSelect<T extends boolean = true> {
+  owner?: T;
+  details?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

@@ -1,4 +1,6 @@
 'use client'
+import Onboarding from './Onboarding'
+import { brief, type Business } from '@/lib/business'
 import { specialists } from '@/lib/intent'
 import type { Thread } from '@/lib/chat-state'
 import MediaInput from './MediaInput'
@@ -84,7 +86,9 @@ function Voice({ fill }: { fill: (s: string) => void }) {
   )
 }
 export default function Board({
-  name,
+  name: accountName,
+  initialProfile,
+  contact,
   initial,
   remembered,
   notes = '',
@@ -92,12 +96,20 @@ export default function Board({
   sample = false,
 }: {
   name: string
+  initialProfile?: Business
+  contact?: string
   initial: Item[]
   remembered?: Thread[]
   notes?: string
   revision?: string | null
   sample?: boolean
 }) {
+  const [profile, store] = useState(initialProfile),
+    [editing, edit] = useState(!sample && !initialProfile)
+  const name = profile?.name || accountName
+  useEffect(() => {
+    if (sample && new URLSearchParams(location.search).has('onboard')) edit(true)
+  }, [sample])
   const [rows, setRows] = useState(initial),
     [query, search] = useState(''),
     [id, open] = useState(''),
@@ -218,6 +230,11 @@ export default function Board({
     search('')
   }
   function local(q: string, specialist: number) {
+    if (
+      profile &&
+      /my business|my profile|my target|my margin|my goal|my budget|remember about me/i.test(q)
+    )
+      return brief(profile) + '\n' + preferences
     if (/my preferences|remember about me/i.test(q))
       return preferences || 'Add buying preferences in Account.'
     if (!sample && !/summary|my orders|my purchases|my requests/i.test(q)) {
@@ -326,6 +343,21 @@ export default function Board({
     ['Browser', Globe],
     ['Services', Blocks],
   ] as const
+  if (editing)
+    return (
+      <Onboarding
+        initial={profile}
+        name={name}
+        email={contact || ''}
+        sample={sample}
+        close={() => edit(false)}
+        done={(b) => {
+          store(b)
+          edit(false)
+          view('')
+        }}
+      />
+    )
   return (
     <main className={`studio ${collapsed ? 'fold' : ''} ${panel ? 'split-open' : ''}`}>
       <div className="rail">
@@ -470,7 +502,9 @@ export default function Board({
               <p>
                 {selected
                   ? `Let’s look at your ${selected.quantity} units together.`
-                  : agents[agent][2]}
+                  : profile && agent === 2
+                    ? `For ${profile.business}, let’s focus on ${profile.priority.toLowerCase()} when sourcing ${profile.inputs}.`
+                    : agents[agent][2]}
               </p>
               <div className="flex flex-wrap justify-center gap-2 mt-6">
                 {[
@@ -595,6 +629,15 @@ export default function Board({
             {panel === 'Account' && (
               <>
                 <h3>{name}</h3>
+                {profile && (
+                  <div className="my-4 text-sm">
+                    <b>{profile.business}</b>
+                    <div>{brief(profile)}</div>
+                  </div>
+                )}
+                <button className="chip my-4" disabled={busy} onClick={() => edit(true)}>
+                  {profile ? 'Edit business profile' : 'Try business onboarding'}
+                </button>
                 <p>
                   {sample
                     ? 'This demo is temporary. Sign up to save buying requests.'
@@ -640,7 +683,11 @@ export default function Board({
                   onClick={() =>
                     download(
                       'workspace.json',
-                      JSON.stringify({ name, preferences, requests: rows, threads }, null, 2),
+                      JSON.stringify(
+                        { name, profile, preferences, requests: rows, threads },
+                        null,
+                        2,
+                      ),
                     )
                   }
                 >
@@ -745,8 +792,8 @@ export default function Board({
                         attach(null)
                       }}
                     />
-                    Enable AI for this tab, including sharing buyer preferences, attached frames and
-                    the displayed request’s quotes.
+                    Enable AI for this tab, including sharing your business brief, buyer
+                    preferences, attached frames and the displayed request’s quotes.
                   </label>
                 )}
                 <p>
